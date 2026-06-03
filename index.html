@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="lo">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Video to Japanese Transcript</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            font-family: 'Saysettha OT', sans-serif;
+            background-color: #f3f4f6;
+        }
+        .japanese-text {
+            font-family: 'Meiryo', 'Yu Gothic', sans-serif;
+            line-height: 1.8;
+        }
+        /* ເພີ່ມ Style ສຳລັບ Furigana (ໂຕນ້ອຍໆເທິງຄັນຈິ) */
+        ruby { font-family: 'Meiryo', sans-serif; }
+        rt { font-size: 0.6em; color: #2563eb; }
+    </style>
+    
+    <!-- ເພີ່ມ Script ສຳລັບ Kuroshiro (ແປງຄັນຈິ) ແກ້ໄຂ CDN ໃຫ້ຖືກຕ້ອງ -->
+    <script src="https://cdn.jsdelivr.net/npm/kuroshiro@1.1.2/dist/kuroshiro.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/kuroshiro-analyzer-kuromoji@1.1.0/dist/kuroshiro-analyzer-kuromoji.min.js"></script>
+</head>
+<body class="min-h-screen flex items-center justify-center p-4">
+
+    <div class="bg-white rounded-xl shadow-lg p-8 w-full max-w-2xl">
+        <div class="text-center mb-8">
+            <h1 class="text-2xl font-bold text-gray-800 mb-2">ເຄື່ອງມືພາສາຍີ່ປຸ່ນ 🇯🇵</h1>
+            <p class="text-gray-500 text-sm">ແປງສຽງວິດີໂອເປັນຕົວໜັງສື ແລະ ອ່ານຄຳສັບຄັນຈິ (ເຮັດວຽກໃນບຣາວເຊີ 100%)</p>
+        </div>
+
+        <!-- ແຖບເມນູ Tabs -->
+        <div class="flex border-b mb-6">
+            <button id="btnTabTranscript" onclick="switchTab('transcript')" class="w-1/2 py-2 font-bold text-blue-600 border-b-2 border-blue-600 transition">🎙️ ແປງສຽງ</button>
+            <button id="btnTabKanji" onclick="switchTab('kanji')" class="w-1/2 py-2 font-bold text-gray-500 hover:text-blue-600 border-b-2 border-transparent transition">🔤 ອ່ານຄັນຈິ (Kanji)</button>
+        </div>
+
+        <!-- Tab 1: ແປງສຽງ (ໂຄດເກົ່າ) -->
+        <div id="tab-transcript">
+            <div class="mb-6">
+                <label class="block text-sm font-medium text-gray-700 mb-2">ເລືອກໄຟລ໌ວິດີໂອ ຫຼື ສຽງ (MP4, MP3, WAV, M4A):</label>
+                <input type="file" id="mediaFile" accept="video/*, audio/*" class="w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100">
+            </div>
+
+            <!-- ເພີ່ມປຸ່ມທີ່ຫາຍໄປກັບຄືນມາ -->
+            <button id="processBtn" class="w-full bg-blue-600 text-white font-bold py-3 px-4 rounded-md hover:bg-blue-700 transition duration-300 flex justify-center items-center">
+                <span>ເລີ່ມຕົ້ນການແປງສຽງ (Transcript)</span>
+            </button>
+
+            <!-- ເພີ່ມກ່ອງ Loading ທີ່ຫາຍໄປກັບຄືນມາ -->
+            <div id="loading" class="hidden mt-6 text-center">
+                <div class="inline-block animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-blue-600 mb-2"></div>
+                <p id="loadingText" class="text-blue-600 font-medium">ກຳລັງປະມວນຜົນ... ກະລຸນາລໍຖ້າຈັກໜ່ອຍ</p>
+            </div>
+
+            <!-- ເພີ່ມບ່ອນສະແດງຜົນທີ່ຫາຍໄປກັບຄືນມາ -->
+            <div id="resultContainer" class="hidden mt-8">
+                <h3 class="text-lg font-bold text-gray-800 mb-2 border-b pb-2">ຜົນການແປງສຽງ (ພາສາຍີ່ປຸ່ນ):</h3>
+                <div id="transcriptResult" class="bg-gray-50 p-4 rounded-md border border-gray-200 text-gray-800 japanese-text min-h-[150px] whitespace-pre-wrap">
+                    <!-- ຜົນລັບຈະສະແດງຢູ່ນີ້ -->
+                </div>
+                <button id="copyBtn" onclick="copyText()" class="mt-4 bg-gray-200 text-gray-700 py-2 px-4 rounded hover:bg-gray-300 transition text-sm font-medium">
+                    📋 ກັອບປີ້ຂໍ້ຄວາມ
+                </button>
+            </div>
+            
+            <div id="errorContainer" class="hidden mt-6 bg-red-50 border-l-4 border-red-500 p-4 text-red-700 text-sm">
+                <!-- ຂໍ້ຄວາມຜິດພາດສະແດງຢູ່ນີ້ -->
+            </div>
+        </div> <!-- ປິດ Tab 1 -->
+
+        <!-- Tab 2: ແປງຄັນຈິເປັນສຽງອ່ານ (ໃໝ່) -->
+        <div id="tab-kanji" class="hidden">
+            <div class="mb-4">
+                <label class="block text-sm font-medium text-gray-700 mb-2">ວາງຂໍ້ຄວາມພາສາຍີ່ປຸ່ນ (ທີ່ມີຄັນຈິ) ລົງບ່ອນນີ້:</label>
+                <textarea id="kanjiInput" rows="4" class="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500 japanese-text" placeholder="ຕົວຢ່າງ: 私は日本語を勉強しています。"></textarea>
+            </div>
+            
+            <div class="mb-6">
+                <label class="block text-sm font-medium text-gray-700 mb-2">ຮູບແບບການອ່ານ:</label>
+                <div class="flex flex-wrap gap-4">
+                    <label class="inline-flex items-center">
+                        <input type="radio" name="readMode" value="furigana" class="text-blue-600" checked>
+                        <span class="ml-2 text-sm">Furigana (ໂຕນ້ອຍໆເທິງຄັນຈິ)</span>
+                    </label>
+                    <label class="inline-flex items-center">
+                        <input type="radio" name="readMode" value="hiragana" class="text-blue-600">
+                        <span class="ml-2 text-sm">Hiragana (ຮິຣະງະນະ)</span>
+                    </label>
+                    <label class="inline-flex items-center">
+                        <input type="radio" name="readMode" value="romaji" class="text-blue-600">
+                        <span class="ml-2 text-sm">Romaji (ໂຣມາຈິ)</span>
+                    </label>
+                </div>
+            </div>
+
+            <button id="convertKanjiBtn" onclick="processKanji()" class="w-full bg-indigo-600 text-white font-bold py-3 px-4 rounded-md hover:bg-indigo-700 transition duration-300 flex justify-center items-center">
+                <span>ແປງເປັນສຽງອ່ານ</span>
+            </button>
+
+            <div id="kanjiLoading" class="hidden mt-6 text-center">
+                <div class="inline-block animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-indigo-600 mb-2"></div>
+                <p id="kanjiLoadingText" class="text-indigo-600 font-medium">ກຳລັງໂຫຼດວັດຈະນານຸກົມ... (ສະເພາະຄັ້ງທຳອິດອາດໃຊ້ເວລາຈັກໜ່ອຍ)</p>
+            </div>
+
+            <div id="kanjiResultContainer" class="hidden mt-8">
+                <h3 class="text-lg font-bold text-gray-800 mb-2 border-b pb-2">ຜົນການແປງ:</h3>
+                <div id="kanjiResult" class="bg-indigo-50 p-6 rounded-md border border-indigo-200 text-gray-800 japanese-text text-xl min-h-[100px] leading-relaxed whitespace-pre-wrap">
+                    <!-- ຜົນລັບຄັນຈິຈະສະແດງຢູ່ນີ້ -->
+                </div>
+            </div>
+        </div> <!-- ປິດ Tab 2 -->
+
+    </div>
+
+    <script type="module">
+        import { pipeline, env } from 'https://cdn.jsdelivr.net/npm/@xenova/transformers@2.16.0';
+        
+        // ປິດການໂຫຼດໂມເດວຈາກເຄື່ອງ Local (ໃຫ້ໂຫຼດຈາກອິນເຕີເນັດສະເໝີໃນຄັ້ງທຳອິດ)
+        env.allowLocalModels = false;
+
+        let transcriber = null;
+
+        // ເນື່ອງຈາກເປັນ module ຈຶ່ງຕ້ອງຜູກ Event ແບບນີ້
+        document.getElementById('processBtn').addEventListener('click', processMedia);
+
+        async function processMedia() {
+            const fileInput = document.getElementById('mediaFile');
+            const processBtn = document.getElementById('processBtn');
+            const loading = document.getElementById('loading');
+            const loadingText = document.getElementById('loadingText');
+            const resultContainer = document.getElementById('resultContainer');
+            const errorContainer = document.getElementById('errorContainer');
+            const transcriptResult = document.getElementById('transcriptResult');
+
+            // Reset UI
+            resultContainer.classList.add('hidden');
+            errorContainer.classList.add('hidden');
+
+            if (fileInput.files.length === 0) {
+                showError('ກະລຸນາເລືອກໄຟລ໌ວິດີໂອ ຫຼື ສຽງກ່ອນ!');
+                return;
+            }
+
+            const file = fileInput.files[0];
+
+            // Update UI to loading state
+            processBtn.disabled = true;
+            processBtn.classList.add('opacity-50', 'cursor-not-allowed');
+            loading.classList.remove('hidden');
+
+            try {
+                // 1. ໂຫຼດໂມເດວ AI (ໂຫຼດແຕ່ຄັ້ງທຳອິດເທົ່ານັ້ນ)
+                if (!transcriber) {
+                    loadingText.textContent = "ກຳລັງດາວໂຫຼດໂມເດວ AI ເຂົ້າບຣາວເຊີ... (ປະມານ 40MB, ສະເພາະຄັ້ງທຳອິດ)";
+                    transcriber = await pipeline('automatic-speech-recognition', 'Xenova/whisper-tiny');
+                }
+
+                // 2. ດຶງສຽງອອກຈາກໄຟລ໌ວິດີໂອ ແລະ ປັບຄ່າເປັນ 16kHz ສຳລັບ AI
+                loadingText.textContent = "ກຳລັງສະກັດສຽງອອກຈາກໄຟລ໌...";
+                const audioContext = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 16000 });
+                const arrayBuffer = await file.arrayBuffer();
+                const audioBuffer = await audioContext.decodeAudioData(arrayBuffer);
+                const audioData = audioBuffer.getChannelData(0); // ດຶງມາສະເພາະຊ່ອງສຽງດຽວ (Mono)
+
+                // 3. ສົ່ງສຽງໃຫ້ AI ແປງເປັນພາສາຍີ່ປຸ່ນ
+                loadingText.textContent = "AI ກຳລັງແປງສຽງເປັນພາສາຍີ່ປຸ່ນ... (ອາດໃຊ້ເວລາຈັກໜ່ອຍຂຶ້ນກັບຄວາມຍາວໄຟລ໌ ແລະ ຄວາມແຮງຂອງເຄື່ອງ)";
+                const output = await transcriber(audioData, {
+                    language: 'japanese',
+                    task: 'transcribe',
+                    chunk_length_s: 30, // ແບ່ງປະມວນຜົນເທື່ອລະ 30 ວິນາທີ ເພື່ອບໍ່ໃຫ້ບຣາວເຊີຄ້າງ
+                    stride_length_s: 5
+                });
+
+                // ຈັດຮູບແບບຂໍ້ຄວາມ: ໃຫ້ລົງແຖວຫຼັງຈາກຈົບປະໂຫຍກ (。)
+                let formattedText = output.text;
+                // ແທນທີ່ "。" ດ້ວຍ "。\n" (ລົງແຖວ)
+                formattedText = formattedText.replace(/。/g, '。\n\n'); 
+                // ອະນາໄມຊ່ອງຫວ່າງທີ່ເຫຼືອຢູ່ທາງໜ້າແຖວໃໝ່ (ຖ້າມີ)
+                formattedText = formattedText.replace(/\n\s+/g, '\n');
+
+                // ສະແດງຜົນ
+                transcriptResult.textContent = formattedText.trim();
+                resultContainer.classList.remove('hidden');
+
+            } catch (error) {
+                console.error(error);
+                showError(error.message || 'ເກີດຂໍ້ຜິດພາດໃນການປະມວນຜົນ (ລອງໃຊ້ໄຟລ໌ທີ່ສັ້ນລົງ)');
+            } finally {
+                // Restore UI state
+                processBtn.disabled = false;
+                processBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+                loading.classList.add('hidden');
+            }
+        }
+
+        function showError(message) {
+            const errorContainer = document.getElementById('errorContainer');
+            errorContainer.textContent = `ເກີດຂໍ້ຜິດພາດ: ${message}`;
+            errorContainer.classList.remove('hidden');
+        }
+
+        // ເຮັດໃຫ້ປຸ່ມ Copy ເຮັດວຽກໄດ້ໃນ module
+        window.copyText = function() {
+            const text = document.getElementById('transcriptResult').textContent;
+            const copyBtn = document.getElementById('copyBtn');
+            const originalHTML = copyBtn.innerHTML;
+
+            const showSuccess = () => {
+                copyBtn.innerHTML = '✅ ກັອບປີ້ສຳເລັດແລ້ວ!';
+                copyBtn.classList.remove('bg-gray-200', 'text-gray-700', 'hover:bg-gray-300');
+                copyBtn.classList.add('bg-green-500', 'text-white', 'hover:bg-green-600');
+                
+                // ໃຫ້ກັບຄືນສະພາບເດີມຫຼັງຈາກ 2 ວິນາທີ
+                setTimeout(() => {
+                    copyBtn.innerHTML = originalHTML;
+                    copyBtn.classList.add('bg-gray-200', 'text-gray-700', 'hover:bg-gray-300');
+                    copyBtn.classList.remove('bg-green-500', 'text-white', 'hover:bg-green-600');
+                }, 2000);
+            };
+
+            navigator.clipboard.writeText(text).then(() => {
+                showSuccess();
+            }).catch(err => {
+                const textArea = document.createElement("textarea");
+                textArea.value = text;
+                document.body.appendChild(textArea);
+                textArea.select();
+                try {
+                    document.execCommand('copy');
+                    showSuccess();
+                } catch (err) {
+                    alert('ບໍ່ສາມາດກັອບປີ້ໄດ້ ກະລຸນາກັອບປີ້ດ້ວຍຕົວເອງ');
+                }
+                document.body.removeChild(textArea);
+            });
+        }
+
+        // ==========================================
+        // ລະບົບແຖບເມນູ (Tabs)
+        // ==========================================
+        window.switchTab = function(tabName) {
+            const tabTranscript = document.getElementById('tab-transcript');
+            const tabKanji = document.getElementById('tab-kanji');
+            const btnTabTranscript = document.getElementById('btnTabTranscript');
+            const btnTabKanji = document.getElementById('btnTabKanji');
+
+            if (tabName === 'transcript') {
+                tabTranscript.classList.remove('hidden');
+                tabKanji.classList.add('hidden');
+                btnTabTranscript.className = 'w-1/2 py-2 font-bold text-blue-600 border-b-2 border-blue-600 transition';
+                btnTabKanji.className = 'w-1/2 py-2 font-bold text-gray-500 hover:text-blue-600 border-b-2 border-transparent transition';
+            } else {
+                tabTranscript.classList.add('hidden');
+                tabKanji.classList.remove('hidden');
+                btnTabKanji.className = 'w-1/2 py-2 font-bold text-blue-600 border-b-2 border-blue-600 transition';
+                btnTabTranscript.className = 'w-1/2 py-2 font-bold text-gray-500 hover:text-blue-600 border-b-2 border-transparent transition';
+            }
+        }
+
+        // ==========================================
+        // ລະບົບແປງຄັນຈິເປັນສຽງອ່ານ (Kuroshiro)
+        // ==========================================
+        let kuroshiroInstance = null;
+
+        window.processKanji = async function() {
+            const inputText = document.getElementById('kanjiInput').value.trim();
+            if (!inputText) {
+                alert('ກະລຸນາວາງຂໍ້ຄວາມພາສາຍີ່ປຸ່ນກ່ອນ!');
+                return;
+            }
+
+            const btn = document.getElementById('convertKanjiBtn');
+            const loading = document.getElementById('kanjiLoading');
+            const resultContainer = document.getElementById('kanjiResultContainer');
+            const resultDiv = document.getElementById('kanjiResult');
+            const loadingText = document.getElementById('kanjiLoadingText');
+            
+            // ກວດສອບຮູບແບບການອ່ານທີ່ຜູ້ໃຊ້ເລືອກ
+            const readMode = document.querySelector('input[name="readMode"]:checked').value;
+
+            btn.disabled = true;
+            btn.classList.add('opacity-50', 'cursor-not-allowed');
+            loading.classList.remove('hidden');
+            resultContainer.classList.add('hidden');
+
+            try {
+                // Initialize ວັດຈະນານຸກົມ (ໂຫຼດແຕ່ຄັ້ງທຳອິດເທົ່ານັ້ນ)
+                if (!kuroshiroInstance) {
+                    loadingText.textContent = "ກຳລັງໂຫຼດວັດຈະນານຸກົມ... (ປະມານ 17MB, ສະເພາະຄັ້ງທຳອິດອາດໃຊ້ເວລາຈັກໜ່ອຍ)";
+                    
+                    // ດຶງ class ຈາກ window ມາໃຊ້ງານເພື່ອປ້ອງກັນ Error
+                    const KuroshiroClass = window.Kuroshiro.default || window.Kuroshiro;
+                    const KuromojiAnalyzerClass = window.KuromojiAnalyzer.default || window.KuromojiAnalyzer;
+
+                    kuroshiroInstance = new KuroshiroClass();
+                    await kuroshiroInstance.init(new KuromojiAnalyzerClass({ dictPath: "https://cdn.jsdelivr.net/npm/kuromoji@0.1.2/dict" }));
+                }
+
+                loadingText.textContent = "ກຳລັງແປງຂໍ້ຄວາມ...";
+
+                // ທຳການແປງຄັນຈິ
+                const result = await kuroshiroInstance.convert(inputText, {
+                    to: readMode === 'furigana' ? 'hiragana' : readMode,
+                    mode: readMode === 'furigana' ? 'furigana' : 'normal'
+                });
+
+                // ສະແດງຜົນລັບ
+                resultDiv.innerHTML = result;
+                resultContainer.classList.remove('hidden');
+
+            } catch (error) {
+                console.error(error);
+                alert('ເກີດຂໍ້ຜິດພາດໃນການແປງຄັນຈິ: ' + error.message);
+            } finally {
+                btn.disabled = false;
+                btn.classList.remove('opacity-50', 'cursor-not-allowed');
+                loading.classList.add('hidden');
+            }
+        }
+    </script>
+</body>
+</html>
